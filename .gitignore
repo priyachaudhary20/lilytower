@@ -30,3 +30,5 @@ studio/flow/upscale_test/
 
 # Allow the single README preview image
 !docs/preview.jpg
+studio/flow/upscaled/
+studio/flow/upscale.log

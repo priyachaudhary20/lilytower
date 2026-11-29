@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily Studio</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #0b0d12; color: #cfd3dc; font: 13px/1.4 -apple-system, system-ui, sans-serif; }
+  #wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+  canvas { width: min(100%, 1280px); height: auto; background: #000; }
+  .bar { display: flex; gap: 10px; align-items: center; width: min(100%, 1280px); }
+  input[type=range] { flex: 1; }
+  button { background: #1d222c; color: inherit; border: 1px solid #333a48; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  #t { font-variant-numeric: tabular-nums; width: 60px; }
+  body.render #wrap > :not(canvas) { display: none; }
+  body.render { background: #000; } body.render #wrap { padding: 0; } body.render canvas { width: auto; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="1280" height="720"></canvas>
+  <div class="bar"><button id="play">Play</button><input id="scrub" type="range" min="0" max="24" step="0.0417" value="0"><span id="t">0.00 s</span></div>
+</div>
+<script type="module">
+  import { createScene } from './scene.js';
+  const q = new URLSearchParams(location.search);
+  const c = document.getElementById('c');
+  const w = +(q.get('w') || 1280); c.width = w; c.height = Math.round(w * 941 / 1672 / 2) * 2;
+  if (q.has('render')) document.body.classList.add('render');
+  const scene = await createScene(c);
+  window.lily = { render: (t) => scene.render(t), scene, ready: true };
+  const scrub = document.getElementById('scrub'), tl = document.getElementById('t'), pb = document.getElementById('play');
+  const show = (t) => { scene.render(t); tl.textContent = t.toFixed(2) + ' s'; };
+  scrub.oninput = () => show(+scrub.value);
+  let playing = false, t0 = 0, s0 = 0;
+  pb.onclick = () => { playing = !playing; pb.textContent = playing ? 'Pause' : 'Play'; t0 = performance.now(); s0 = +scrub.value; if (playing) requestAnimationFrame(loop); };
+  function loop(now) { if (!playing) return; let t = s0 + (now - t0) / 1000; if (t > 24) { t = 0; s0 = 0; t0 = now; } scrub.value = t; show(t); requestAnimationFrame(loop); }
+  if (!q.has('render')) show(+(q.get('t') || 0));
+</script>
+</body>
+</html>

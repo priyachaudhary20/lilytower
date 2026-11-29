@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lily Tower</title>
+<meta name="description" content="Lily Tower rises on the Thames: a time-lapse from empty plot to the finished tower at night.">
+<link rel="preload" as="image" href="media/poster-day.jpg">
+<style>
+  :root { --bg: #0a0d14; --ink: rgba(255,255,255,.92); --chip: rgba(10,14,22,.42); --chip-hover: rgba(10,14,22,.62); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  /* soft backdrop fills any sliver the framed film leaves on unusual screens */
+  #backdrop { position: fixed; inset: -40px; background: center / cover no-repeat url(media/poster-day.jpg); filter: blur(28px) brightness(.85); transition: background-image .6s; }
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  #film { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; background: center / cover no-repeat url(media/poster-day.jpg); }
+  #controls { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 8px; opacity: .78; transition: opacity .3s; }
+  #controls:hover, #controls:focus-within { opacity: 1; }
+  .btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.28); background: var(--chip); color: var(--ink);
+         display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 0; }
+  .btn:hover { background: var(--chip-hover); }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .btn svg { width: 14px; height: 14px; fill: currentColor; }
+  .btn[hidden] { display: none; }
+  #bigplay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; }
+  #bigplay svg { width: 22px; height: 22px; margin-left: 3px; }
+</style>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="stage">
+  <video id="film" muted playsinline preload="auto" poster="media/poster-day.jpg" aria-label="Time-lapse of Lily Tower being built beside the Thames, from an empty plot to the finished tower lit at night">
+    <source src="media/lily-film.mp4" type="video/mp4">
+  </video>
+</div>
+<button id="bigplay" class="btn" type="button" aria-label="Play film" hidden><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></button>
+<div id="controls">
+  <button id="toggle" class="btn" type="button" aria-label="Pause"><svg viewBox="0 0 16 16"><path id="ticon" d="M4 2h3v12H4zM9 2h3v12H9z"/></svg></button>
+  <button id="replay" class="btn" type="button" aria-label="Replay"><svg viewBox="0 0 16 16"><path d="M8 3V0L3.5 4 8 8V5a4 4 0 1 1-4 4H2a6 6 0 1 0 6-6z"/></svg></button>
+</div>
+<script>
+(() => {
+  const SRC_W = 1672, SRC_H = 941;
+  // Region that must always stay on screen: Shard to Gherkin, crown tip to the parapet.
+  const SAFE = { x0: 56, x1: 1612, y0: 22, y1: 905 };
+  const v = document.getElementById('film'), toggle = document.getElementById('toggle'), ticon = document.getElementById('ticon');
+  const replay = document.getElementById('replay'), bigplay = document.getElementById('bigplay'), backdrop = document.getElementById('backdrop');
+  const PAUSE = 'M4 2h3v12H4zM9 2h3v12H9z', PLAY = 'M4 2l10 6-10 6z';
+  // Large or Retina screens get the sharper 1440p film; smaller screens keep the lighter 720p file.
+  const physW = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
+  if (physW > 1600) { v.querySelector('source').src = 'media/lily-film-1440.mp4'; v.load(); }
+
+  function fit() {
+    const W = innerWidth, H = innerHeight;
+    const cover = Math.max(W / SRC_W, H / SRC_H);
+    const keep = Math.min(W / (SAFE.x1 - SAFE.x0), H / (SAFE.y1 - SAFE.y0));
+    const s = Math.min(cover, keep);                 // fill the page, but never crop the crown or site
+    const w = SRC_W * s, h = SRC_H * s;
+    // place it: keep the safe region on screen first, then leave no empty margin where possible
+    const place = (view, size, a0, a1) => {
+      const centre = view / 2 - (a0 + a1) / 2 * s;
+      const sLo = -a0 * s, sHi = view - a1 * s;              // positions keeping the safe region visible
+      const fLo = Math.min(0, view - size), fHi = Math.max(0, view - size);   // positions leaving no margin
+      const lo = Math.max(sLo, fLo), hi = Math.min(sHi, fHi);
+      if (size <= view) return (view - size) / 2;
+      return lo <= hi ? Math.min(Math.max(centre, lo), hi) : Math.min(Math.max(centre, sLo), sHi);
+    };
+    const left = place(W, w, SAFE.x0, SAFE.x1), top = place(H, h, SAFE.y0, SAFE.y1);
+    Object.assign(v.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px', transform: 'none' });
+  }
+  addEventListener('resize', fit); fit();
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function setIcon() {
+    const playing = !v.paused && !v.ended;
+    ticon.setAttribute('d', playing ? PAUSE : PLAY);
+    toggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+  function showBigPlay(on) { bigplay.hidden = !on; }
+  async function play() {
+    try { await v.play(); showBigPlay(false); } catch (e) { showBigPlay(true); }
+    setIcon();
+  }
+  toggle.onclick = () => { if (v.paused || v.ended) { if (v.ended) v.currentTime = 0; play(); } else { v.pause(); setIcon(); } };
+  replay.onclick = () => { v.currentTime = 0; play(); };
+  bigplay.onclick = () => play();
+  v.addEventListener('play', setIcon); v.addEventListener('pause', setIcon); v.addEventListener('ended', setIcon);
+  // keep the soft backdrop in step with day / night
+  v.addEventListener('timeupdate', () => { backdrop.style.backgroundImage = `url(media/${v.currentTime > 20.0 ? 'poster-night' : 'poster-day'}.jpg)`; });
+
+  if (reduce.matches) {
+    // reduced motion: finished night still, film only on request
+    v.removeAttribute('autoplay');
+    v.poster = 'media/poster-night.jpg';
+    v.style.backgroundImage = 'url(media/poster-night.jpg)';
+    backdrop.style.backgroundImage = 'url(media/poster-night.jpg)';
+    v.preload = 'metadata';
+    document.getElementById('controls').hidden = true;
+    showBigPlay(true);
+    bigplay.onclick = () => { document.getElementById('controls').hidden = false; play(); };
+  } else {
+    play();
+  }
+})();
+</script>
+</body>
+</html>

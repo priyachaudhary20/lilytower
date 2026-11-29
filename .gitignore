@@ -1,0 +1,29 @@
+# Images and video are kept out of the repository (large binaries)
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.mp4
+*.mov
+*.webm
+*.zip
+
+# Environments and dependencies
+.venv/
+node_modules/
+
+# Downloaded third-party tools
+studio/tools/
+
+# Generated / scratch output (rebuilt by the scripts)
+studio/assets/
+studio/debug/
+studio/flow/takes/
+studio/flow/review/
+studio/flow/upscale_test/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

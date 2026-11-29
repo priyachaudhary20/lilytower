@@ -17,7 +17,7 @@ async function open(vp, opts = {}) {
 }
 
 // 1. MacBook Air 13" (1440x900) - autoplay, layout, controls
-for (const vp of [{ width: 1440, height: 900 }, { width: 1512, height: 982 }, { width: 1920, height: 1080 }]) {
+for (const vp of [{ width: 1440, height: 900 }, { width: 1512, height: 982 }, { width: 1920, height: 1080 }, { width: 1470, height: 956, deviceScaleFactor: 2 }]) {
   const page = await open(vp);
   await page.waitForFunction(() => document.getElementById('film').currentTime > 1.0, { timeout: 15000 });
   const s = await page.evaluate(() => {
@@ -27,13 +27,14 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1512, height: 982 }, { 
     return { paused: v.paused, muted: v.muted, t: v.currentTime, rect: [r.left, r.top, r.width, r.height].map(Math.round),
       crownTip: inView(812, 38), crownLeft: inView(395, 80), shard: inView(78, 450), gherkin: inView(1600, 560), plotFront: inView(600, 890), parapetBase: inView(560, 905), quay: inView(1100, 900),
       coverage: Math.min(1, Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / (innerWidth * innerHeight)),
+      framed: v.classList.contains('framed'), backdropPainted: (() => { const d = document.getElementById('backdrop').getContext('2d').getImageData(40, 20, 16, 14).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s > 0; })(),
       text: document.body.innerText.trim(), headings: document.querySelectorAll('h1,h2,h3,nav,header,menu').length,
       buttons: [...document.querySelectorAll('button')].filter(b => !b.hidden && b.offsetParent).map(b => b.getAttribute('aria-label')) };
   });
-  const tag = `${vp.width}x${vp.height}`;
+  const tag = `${vp.width}x${vp.height}${vp.deviceScaleFactor ? '@' + vp.deviceScaleFactor + 'x' : ''}`;
   ok(`[${tag}] autoplays muted`, !s.paused && s.muted && s.t > 1, `t=${s.t.toFixed(2)}`);
   ok(`[${tag}] crown, Shard, Gherkin, plot and parapet all on screen`, s.crownTip && s.crownLeft && s.shard && s.gherkin && s.plotFront && s.parapetBase && s.quay, JSON.stringify(s.rect));
-  ok(`[${tag}] film fills page`, s.coverage > 0.93, `film covers ${(s.coverage * 100).toFixed(1)}% of the viewport (rest is blurred film backdrop)`);
+  ok(`[${tag}] film fills page, or sits framed at its sharp size over the blurred live backdrop`, (s.coverage > 0.93 || s.framed) && s.backdropPainted, `film covers ${(s.coverage * 100).toFixed(1)}%${s.framed ? ' (framed for sharpness)' : ''}; backdrop painted: ${s.backdropPainted}`);
   ok(`[${tag}] no headings, menus or text`, s.text === '' && s.headings === 0);
   ok(`[${tag}] only small Pause + Replay controls`, JSON.stringify(s.buttons) === '["Pause","Replay"]', JSON.stringify(s.buttons));
   if (vp.width === 1440) {

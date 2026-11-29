@@ -10,10 +10,11 @@
   :root { --bg: #0a0d14; --ink: rgba(255,255,255,.92); --chip: rgba(10,14,22,.42); --chip-hover: rgba(10,14,22,.62); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
-  /* soft backdrop fills any sliver the framed film leaves on unusual screens */
-  #backdrop { position: fixed; inset: -40px; background: center / cover no-repeat url(media/poster-day.jpg); filter: blur(28px) brightness(.85); transition: background-image .6s; }
+  /* live, heavily blurred copy of the film fills whatever the sharp film does not */
+  #backdrop { position: fixed; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); object-fit: cover; filter: blur(36px) brightness(.78) saturate(1.1); background: center / cover no-repeat url(media/poster-day.jpg); }
   #stage { position: fixed; inset: 0; overflow: hidden; }
-  #film { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; background: center / cover no-repeat url(media/poster-day.jpg); }
+  #film { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; background: center / cover no-repeat url(media/poster-day.jpg); transition: box-shadow .4s, border-radius .4s; }
+  #film.framed { border-radius: 10px; box-shadow: 0 18px 60px rgba(0,0,0,.45); }
   #controls { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 8px; opacity: .78; transition: opacity .3s; }
   #controls:hover, #controls:focus-within { opacity: 1; }
   .btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.28); background: var(--chip); color: var(--ink);
@@ -27,7 +28,7 @@
 </style>
 </head>
 <body>
-<div id="backdrop" aria-hidden="true"></div>
+<canvas id="backdrop" width="96" height="54" aria-hidden="true"></canvas>
 <div id="stage">
   <video id="film" muted playsinline preload="auto" poster="media/poster-day.jpg" aria-label="Time-lapse of Lily Tower being built beside the Thames, from an empty plot to the finished tower lit at night">
     <source src="media/lily-film.mp4" type="video/mp4">
@@ -49,12 +50,17 @@
   // Large or Retina screens get the sharper 1440p film; smaller screens keep the lighter 720p file.
   const physW = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
   if (physW > 1600) { v.querySelector('source').src = 'media/lily-film-1440.mp4'; v.load(); }
+  // Real detail in the film (video pixels across) and how far it may be enlarged before it looks soft.
+  // The film is shown at most MAX_UP screen pixels per real video pixel; any space left is blurred film.
+  const DETAIL_W = 1280, MAX_UP = 1.75;
 
   function fit() {
-    const W = innerWidth, H = innerHeight;
+    const W = innerWidth, H = innerHeight, dpr = window.devicePixelRatio || 1;
     const cover = Math.max(W / SRC_W, H / SRC_H);
     const keep = Math.min(W / (SAFE.x1 - SAFE.x0), H / (SAFE.y1 - SAFE.y0));
-    const s = Math.min(cover, keep);                 // fill the page, but never crop the crown or site
+    const sharp = DETAIL_W * MAX_UP / (dpr * SRC_W);   // largest scale that still looks crisp
+    const s = Math.min(cover, keep, sharp);          // fill the page, never crop the crown or site, never blow it up soft
+    v.classList.toggle('framed', SRC_W * s < W - 2 && SRC_H * s < H - 2);
     const w = SRC_W * s, h = SRC_H * s;
     // place it: keep the safe region on screen first, then leave no empty margin where possible
     const place = (view, size, a0, a1) => {
@@ -85,8 +91,14 @@
   replay.onclick = () => { v.currentTime = 0; play(); };
   bigplay.onclick = () => play();
   v.addEventListener('play', setIcon); v.addEventListener('pause', setIcon); v.addEventListener('ended', setIcon);
-  // keep the soft backdrop in step with day / night
-  v.addEventListener('timeupdate', () => { backdrop.style.backgroundImage = `url(media/${v.currentTime > 20.0 ? 'poster-night' : 'poster-day'}.jpg)`; });
+  // the backdrop is the film itself, drawn tiny and blurred by CSS, so it follows day and night
+  const bctx = backdrop.getContext('2d');
+  const paintPoster = (src) => { const im = new Image(); im.onload = () => bctx.drawImage(im, 0, 0, 96, 54); im.src = src; };
+  paintPoster('media/poster-day.jpg');
+  let still = false;   // reduced motion: keep the night still behind the poster until Play
+  function paint() { if (!still && v.readyState >= 2) bctx.drawImage(v, 0, 0, 96, 54); }
+  (function loop() { if (!v.paused && !v.ended) paint(); requestAnimationFrame(loop); })();
+  v.addEventListener('seeked', paint); v.addEventListener('loadeddata', paint); v.addEventListener('ended', paint);
 
   if (reduce.matches) {
     // reduced motion: finished night still, film only on request
@@ -94,10 +106,11 @@
     v.poster = 'media/poster-night.jpg';
     v.style.backgroundImage = 'url(media/poster-night.jpg)';
     backdrop.style.backgroundImage = 'url(media/poster-night.jpg)';
+    still = true; paintPoster('media/poster-night.jpg');
     v.preload = 'metadata';
     document.getElementById('controls').hidden = true;
     showBigPlay(true);
-    bigplay.onclick = () => { document.getElementById('controls').hidden = false; play(); };
+    bigplay.onclick = () => { still = false; document.getElementById('controls').hidden = false; play(); };
   } else {
     play();
   }

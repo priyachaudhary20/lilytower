@@ -49,10 +49,12 @@
   const PAUSE = 'M4 2h3v12H4zM9 2h3v12H9z', PLAY = 'M4 2l10 6-10 6z';
   // Large or Retina screens get the sharper 1440p film; smaller screens keep the lighter 720p file.
   const physW = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
-  if (physW > 1600) { v.querySelector('source').src = 'media/lily-film-1440.mp4'; v.load(); }
+  const big = physW > 1600;
+  if (big) { v.querySelector('source').src = 'media/lily-film-1440.mp4'; v.load(); }
   // Real detail in the film (video pixels across) and how far it may be enlarged before it looks soft.
+  // The 1440p film is AI-upscaled (Real-ESRGAN), so it holds about 2300 px of real detail.
   // The film is shown at most MAX_UP screen pixels per real video pixel; any space left is blurred film.
-  const DETAIL_W = 1280, MAX_UP = 1.75;
+  const DETAIL_W = big ? 2300 : 1280, MAX_UP = 1.0;
 
   function fit() {
     const W = innerWidth, H = innerHeight, dpr = window.devicePixelRatio || 1;

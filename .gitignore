@@ -27,3 +27,6 @@ studio/flow/upscale_test/
 .DS_Store
 .vscode/
 .idea/
+
+# Allow the single README preview image
+!docs/preview.jpg

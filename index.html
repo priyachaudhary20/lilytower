@@ -30,9 +30,7 @@
 <body>
 <canvas id="backdrop" width="96" height="54" aria-hidden="true"></canvas>
 <div id="stage">
-  <video id="film" muted playsinline preload="auto" poster="media/poster-day.jpg" aria-label="Time-lapse of Lily Tower being built beside the Thames, from an empty plot to the finished tower lit at night">
-    <source src="media/lily-film.mp4" type="video/mp4">
-  </video>
+  <video id="film" muted playsinline preload="auto" poster="media/poster-day.jpg" aria-label="Time-lapse of Lily Tower being built beside the Thames, from an empty plot to the finished tower lit at night"></video>
 </div>
 <button id="bigplay" class="btn" type="button" aria-label="Play film" hidden><svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></button>
 <div id="controls">
@@ -50,7 +48,8 @@
   // Large or Retina screens get the sharper 1440p film; smaller screens keep the lighter 720p file.
   const physW = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
   const big = physW > 1600;
-  if (big) { v.querySelector('source').src = 'media/lily-film-1440.mp4'; v.load(); }
+  // pick the file before anything is fetched, so only one film ever downloads
+  v.src = big ? 'media/lily-film-1440.mp4' : 'media/lily-film.mp4';
   // Real detail in the film (video pixels across) and how far it may be enlarged before it looks soft.
   // The 1440p film is AI-upscaled (Real-ESRGAN), so it holds about 2300 px of real detail.
   // The film is shown at most MAX_UP screen pixels per real video pixel; any space left is blurred film.
